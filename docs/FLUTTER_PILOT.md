@@ -65,6 +65,16 @@ changes only that copy's Android application ID, builds a debug APK, then uses
 with `ANDROID_HOME` set to the SDK root. Do not distribute an APK built by
 directly invoking `lib/pilot_main.dart` under the production application ID.
 
+The disposable copy also bounds Gradle memory/workers and disables Jetifier.
+The first Android build exhausted its heap rewriting a Flutter engine JAR;
+the acceptance build checks the current AndroidX plugins without this transform.
+See [Android's build guidance](https://developer.android.com/build/optimize-your-build#disable-the-jetifier-flag).
+These resource settings do not edit the normal app's Gradle properties.
+
+Issue forms are served from GitHub's default branch. While this work remains on
+a separate branch, copy the pilot form's build/environment/steps/results fields
+into an ordinary issue if the named form is not yet available in the issue UI.
+
 For native migration acceptance on a dedicated emulator:
 
 ```sh

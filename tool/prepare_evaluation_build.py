@@ -63,6 +63,9 @@ manifest.write_text(source, encoding='utf-8', newline='\n')
 properties = target / 'android/gradle.properties'
 source = properties.read_text(encoding='utf-8')
 source = re.sub(r'^org\.gradle\.jvmargs=.*$', 'org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError', source, flags=re.MULTILINE)
+# All current plugins compile against AndroidX. Avoid rewriting Flutter's large
+# engine JARs with Jetifier (which exhausted the bounded CI heap).
+source = re.sub(r'^android\.enableJetifier=.*$', 'android.enableJetifier=false', source, flags=re.MULTILINE)
 source += '\norg.gradle.workers.max=2\n'
 properties.write_text(source, encoding='utf-8', newline='\n')
 (target / 'evaluation-build.json').write_text(json.dumps({'mode':args.mode,'applicationId':identity,'syntheticOnly':True,'sourceFiles':len(allowed)},indent=2),encoding='utf-8')
