@@ -1,3 +1,5 @@
+> Historical project notes: feature status and security claims below may be outdated. Use [the current README](README.md) and [privacy limitations](docs/PRIVACY.md) for verified scope.
+
 # Setup & Installation Guide
 # دليل الإعداد والتثبيت
 

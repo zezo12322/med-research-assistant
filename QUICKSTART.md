@@ -1,3 +1,5 @@
+> Historical project notes: feature status and security claims below may be outdated. Use [the current README](README.md) and [privacy limitations](docs/PRIVACY.md) for verified scope.
+
 # Quick Start Guide / دليل البدء السريع
 
 <div dir="rtl">

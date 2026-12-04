@@ -1,0 +1,46 @@
+name: Flutter checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "chore/open-source-readiness-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check repository hygiene
+        run: python3 tool/check_repository.py
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: "3.35.6"
+          channel: stable
+          cache: false
+      - name: Disable analytics
+        run: flutter config --no-analytics
+      - name: Install locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Generate Isar code
+        id: generate
+        run: dart run build_runner build --delete-conflicting-outputs
+      - name: Check formatting of export utilities and tests
+        run: dart format --output=none --set-exit-if-changed lib/features/export/services test
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+      - name: Test
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        run: flutter test --reporter expanded

@@ -1,315 +1,56 @@
-# Contributing to Med Research Assistant
-# المساهمة في مساعد الباحث الطبي
+# Contributing
 
-Thank you for considering contributing to this project! / شكراً لاهتمامك بالمساهمة في هذا المشروع!
+We welcome useful fixes, tests, documentation, accessibility work and feedback from people evaluating the app with synthetic data. English and Arabic reports are welcome.
 
-## How to Contribute / كيفية المساهمة
+Read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [docs/PRIVACY.md](docs/PRIVACY.md) first. Never upload patient records, clinical images, identifiers, database dumps, signing keys or unsanitised device logs. Use entirely invented examples, including in screenshots and recordings. Use [SECURITY.md](SECURITY.md) for private security reports.
 
-### 1. Fork the Repository
+## A reproducible development setup
 
-1. Click the "Fork" button on GitHub
-2. Clone your fork locally:
-```bash
-git clone https://github.com/your-username/med-research-assistant.git
+Use Flutter 3.35.6 (Dart 3.9.2), Git and Python 3 for the repository hygiene check.
+
+```sh
+git clone https://github.com/YOUR-ACCOUNT/med-research-assistant.git
 cd med-research-assistant
+git switch -c fix/describe-the-problem
+flutter pub get --enforce-lockfile
+dart run build_runner build --delete-conflicting-outputs
 ```
 
-### 2. Create a Branch
+Fork on GitHub first and replace YOUR-ACCOUNT with your own account. Generated Isar files are ignored; regenerate them instead of committing them. The app lockfile is committed. Discuss dependency upgrades separately and explain any lockfile change.
 
-```bash
-git checkout -b feature/your-feature-name
-# or
-git checkout -b fix/bug-description
-```
+## Before opening a pull request
 
-### 3. Make Your Changes
-
-- Write clean, readable code
-- Follow the existing code style
-- Add comments where necessary
-- Update documentation if needed
-
-### 4. Test Your Changes
-
-```bash
+```sh
+python tool/check_repository.py
+dart format --output=none --set-exit-if-changed lib/features/export/services test
+flutter analyze --no-fatal-infos
 flutter test
-flutter analyze
-flutter format lib/
+git diff --check
 ```
 
-### 5. Commit Your Changes
+Format changed Dart files with `dart format PATH`. CI enforces formatting for export utilities and tests, and fails on analyzer errors and warnings. Existing informational lints are visible but non-blocking. Do not add blanket ignores to make a check pass.
 
-```bash
-git add .
-git commit -m "feat: Add your feature description"
-```
+For UI, biometric, camera or storage changes, also describe the physical device/emulator and OS used. Automated tests do not exercise native permission prompts or prove data safety. A documented limitation is better than an invented passing result.
 
-**Commit Message Format:**
-- `feat:` New feature
-- `fix:` Bug fix
-- `docs:` Documentation changes
-- `style:` Code style changes (formatting)
-- `refactor:` Code refactoring
-- `test:` Adding tests
-- `chore:` Maintenance tasks
+## Choose a real task
 
-### 6. Push and Create Pull Request
+See [the roadmap](docs/ADOPTION_ROADMAP.md). Before a large change, open a feature proposal with the user problem, current behavior and acceptance criteria. Small fixes can go directly to a PR.
 
-```bash
-git push origin feature/your-feature-name
-```
+- Tests should check observable behavior and meaningful failure cases.
+- Use the existing feature directories. Keep pure formatting code separate from widgets, Isar, file access and sharing.
+- Preserve existing records, field IDs and database schemas. Storage or PIN migrations need recovery tests and device validation before release.
+- Keep changes focused; avoid unrelated reformatting and dependency updates.
+- Describe accessibility and RTL consequences when changing UI.
+- Do not claim encryption, compliance or platform support without reproducible evidence.
 
-Then create a Pull Request on GitHub.
+## Review and attribution
 
----
+A PR should explain the problem, resulting behavior, validation performed and remaining limitations. The template provides a short checklist. Reviewers may ask for smaller changes or more evidence before merge. Maintainers decide what to merge; no response time or acceptance is guaranteed.
 
-## Code Style Guidelines / إرشادات نمط الكود
+Git history and merged PRs record attribution. AI assistance is welcome when disclosed in the PR; the author remains responsible for understanding and reviewing the work. Maintainer changes, bot changes and AI-generated edits are not evidence of unique external contributors.
 
-### Dart/Flutter Style
+Do not create trivial PRs, duplicate issues or artificial activity to increase adoption counts. We value fixes used by real people and independently reviewed contributions.
 
-Follow the [official Dart style guide](https://dart.dev/guides/language/effective-dart/style):
+## Contact
 
-```dart
-// ✅ Good
-class ProjectModel {
-  final String projectId;
-  final String name;
-  
-  ProjectModel({
-    required this.projectId,
-    required this.name,
-  });
-}
-
-// ❌ Bad
-class project_model {
-  String project_id;
-  String Name;
-}
-```
-
-### File Naming
-
-- Use `snake_case` for file names: `project_model.dart`
-- Use `PascalCase` for class names: `ProjectModel`
-- Use `camelCase` for variables: `projectId`
-
-### Code Organization
-
-```dart
-// 1. Imports (organized)
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'local_file.dart';
-
-// 2. Class definition
-class MyWidget extends ConsumerWidget {
-  // 3. Constructor
-  const MyWidget({super.key});
-  
-  // 4. Build method
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Implementation
-  }
-  
-  // 5. Helper methods
-  void _helperMethod() {
-    // Implementation
-  }
-}
-```
-
----
-
-## Areas That Need Help / المجالات التي تحتاج مساعدة
-
-### 🔴 High Priority
-
-1. **Form Builder Screen** - Complete implementation
-2. **Data Entry Screen** - Dynamic form rendering
-3. **CSV Export** - Full implementation with all field types
-4. **Testing** - Unit and widget tests
-
-### 🟡 Medium Priority
-
-1. **UI/UX Improvements** - Animations, transitions
-2. **Arabic Localization** - RTL support
-3. **Image Compression** - Reduce storage size
-4. **Documentation** - More examples and guides
-
-### 🟢 Low Priority
-
-1. **Dark Mode** - Complete theme implementation
-2. **Cloud Sync** - Optional backup feature
-3. **Advanced Features** - Charts, statistics
-
----
-
-## Reporting Bugs / الإبلاغ عن الأخطاء
-
-When reporting bugs, please include:
-
-1. **Description** - What happened?
-2. **Steps to Reproduce** - How can we reproduce it?
-3. **Expected Behavior** - What should happen?
-4. **Actual Behavior** - What actually happened?
-5. **Screenshots** - If applicable
-6. **Environment**:
-   - Flutter version: `flutter --version`
-   - Device/Emulator
-   - OS (Android/iOS version)
-
-**Example:**
-
-```markdown
-## Bug: App crashes when adding image
-
-**Steps to Reproduce:**
-1. Open a project
-2. Add new entry
-3. Click on image field
-4. App crashes
-
-**Expected:** Image picker should open
-**Actual:** App crashes with error: [error message]
-
-**Environment:**
-- Flutter 3.16.0
-- Android 13
-- Physical device: Samsung Galaxy S21
-```
-
----
-
-## Feature Requests / طلبات الميزات
-
-When requesting features:
-
-1. **Use Case** - Why do you need this feature?
-2. **Description** - What should it do?
-3. **Mockups/Examples** - Visual representation (if applicable)
-4. **Priority** - How important is this?
-
----
-
-## Development Setup / إعداد بيئة التطوير
-
-### Prerequisites
-
-- Flutter SDK 3.0+
-- Dart 3.0+
-- VS Code or Android Studio
-- Git
-
-### Setup Steps
-
-```bash
-# 1. Clone repository
-git clone https://github.com/yourusername/med-research-assistant.git
-cd med-research-assistant
-
-# 2. Install dependencies
-flutter pub get
-
-# 3. Generate code
-flutter pub run build_runner build --delete-conflicting-outputs
-
-# 4. Run app
-flutter run
-```
-
-### Recommended VS Code Extensions
-
-- Flutter
-- Dart
-- Flutter Riverpod Snippets
-- Error Lens
-- GitLens
-
----
-
-## Pull Request Guidelines / إرشادات طلبات السحب
-
-### Before Submitting
-
-- [ ] Code follows project style guidelines
-- [ ] Tests pass: `flutter test`
-- [ ] No analyzer warnings: `flutter analyze`
-- [ ] Code is formatted: `flutter format lib/`
-- [ ] Documentation is updated
-- [ ] Commit messages are clear
-
-### PR Description Template
-
-```markdown
-## Description
-Brief description of changes
-
-## Type of Change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Documentation update
-
-## Testing
-How was this tested?
-
-## Screenshots (if applicable)
-[Add screenshots]
-
-## Checklist
-- [ ] My code follows the style guidelines
-- [ ] I have tested my changes
-- [ ] I have updated the documentation
-- [ ] My changes generate no new warnings
-```
-
----
-
-## Review Process / عملية المراجعة
-
-1. **Submission** - You submit a PR
-2. **Review** - Maintainers review your code
-3. **Feedback** - Address any requested changes
-4. **Approval** - PR is approved
-5. **Merge** - Changes are merged into main branch
-
----
-
-## Code of Conduct / قواعد السلوك
-
-### Our Standards
-
-✅ **Do:**
-- Be respectful and professional
-- Provide constructive feedback
-- Welcome newcomers
-- Focus on what is best for the community
-
-❌ **Don't:**
-- Use inappropriate language
-- Harass or discriminate
-- Publish others' private information
-- Engage in trolling or inflammatory behavior
-
----
-
-## Questions? / أسئلة؟
-
-- **GitHub Issues** - For bugs and features
-- **GitHub Discussions** - For general questions
-- **Email** - your.email@example.com
-
----
-
-## Recognition / التقدير
-
-Contributors will be added to the README.md file.
-
-Thank you for contributing! / شكراً للمساهمة! 🙏
-
----
-
-**Happy Contributing! / مساهمة سعيدة!** 🚀
+Use GitHub Issues for public, synthetic bug reports and feature proposals. Use the private contact in [SECURITY.md](SECURITY.md) for sensitive reports. GitHub Discussions is not currently enabled.

@@ -8,12 +8,12 @@ import '../../features/projects/data/models/field_value_model.dart';
 
 class IsarService {
   static late Isar _isar;
-  
+
   static Isar get instance => _isar;
 
   static Future<void> initialize() async {
     final dir = await getApplicationDocumentsDirectory();
-    
+
     _isar = await Isar.open(
       [
         ProjectModelSchema,
@@ -22,8 +22,8 @@ class IsarService {
         FieldValueModelSchema,
       ],
       directory: dir.path,
-      // Encryption can be added here with sqlcipher integration
-      inspector: true, // Enable Isar Inspector for debugging
+      // This database is not encrypted. See docs/PRIVACY.md before using it.
+      inspector: false,
     );
   }
 

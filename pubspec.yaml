@@ -1,5 +1,5 @@
 name: med_research_assistant
-description: "A secure offline-first medical research data collection app for doctors and researchers"
+description: "An offline-first research data collection prototype; see docs/PRIVACY.md for limitations"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -14,7 +14,7 @@ dependencies:
   flutter_riverpod: ^2.5.1
   riverpod_annotation: ^2.3.5
 
-  # Local Database (Encrypted)
+  # Local database (not encrypted)
   isar: ^3.1.0+1
   isar_flutter_libs: ^3.1.0+1
   path_provider: ^2.1.3

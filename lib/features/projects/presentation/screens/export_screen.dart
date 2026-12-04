@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:csv/csv.dart';
 import '../../providers/projects_provider.dart';
+import '../../../export/services/csv_export_utils.dart';
 
 class ExportScreen extends ConsumerStatefulWidget {
   final String projectId;
@@ -70,7 +71,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       
       // Header row
       List<String> headers = ['Entry ID', 'Created Date'];
-      headers.addAll(fields.map((f) => f.label));
+      headers.addAll(fields.map((f) => spreadsheetSafeCell(f.label)));
       csvData.add(headers);
       
       // Data rows
@@ -82,21 +83,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         
         // Add field values in order
         for (var field in fields) {
-          final fieldValue = entry.fieldValues.firstWhere(
+          final fieldValue = entry.fieldValues.where(
             (fv) => fv.fieldId == field.fieldId,
-            orElse: () => throw Exception('Field value not found'),
-          );
+          ).firstOrNull;
           
           // Handle different field types
-          String value = fieldValue.value;
-          if (field.type.toString().contains('date')) {
-            try {
-              final date = DateTime.parse(value);
-              value = date.toString().split(' ')[0]; // Date only
-            } catch (_) {}
-          } else if (field.type.toString().contains('image')) {
-            value = value.isNotEmpty ? '[Image]' : '';
-          }
+          final value = formatCsvField(fieldValue?.value ?? '', field.type);
           
           row.add(value);
         }
@@ -110,7 +102,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       // Save to file
       final directory = await getApplicationDocumentsDirectory();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final fileName = '${project.name.replaceAll(' ', '_')}_$timestamp.csv';
+      final fileName = csvExportFileName(project.name, timestamp);
       final file = File('${directory.path}/$fileName');
       await file.writeAsString(csv);
       

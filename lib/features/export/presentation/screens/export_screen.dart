@@ -5,7 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:csv/csv.dart';
 import '../../../projects/providers/projects_provider.dart';
-import '../../../projects/data/models/form_field_model.dart';
+import '../../services/csv_export_utils.dart';
 
 class ExportScreen extends ConsumerStatefulWidget {
   final String projectId;
@@ -75,7 +75,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       
       // Header row
       List<String> headers = ['Entry ID', 'Created Date'];
-      headers.addAll(fields.map((f) => f.label));
+      headers.addAll(fields.map((f) => spreadsheetSafeCell(f.label)));
       csvData.add(headers);
       
       // Data rows
@@ -93,17 +93,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           
           String value = '';
           if (fieldValue != null) {
-            value = fieldValue.value;
-            
-            // Handle different field types
-            if (field.type == FieldType.date && value.isNotEmpty) {
-              try {
-                final date = DateTime.parse(value);
-                value = date.toString().split(' ')[0]; // Date only
-              } catch (_) {}
-            } else if (field.type == FieldType.image) {
-              value = value.isNotEmpty ? '[Image]' : '';
-            }
+            value = formatCsvField(fieldValue.value, field.type);
           }
           
           row.add(value);
@@ -118,7 +108,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       // Save to file
       final directory = await getApplicationDocumentsDirectory();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final fileName = '${project.name.replaceAll(' ', '_')}_$timestamp.csv';
+      final fileName = csvExportFileName(project.name, timestamp);
       final file = File('${directory.path}/$fileName');
       await file.writeAsString(csv);
       

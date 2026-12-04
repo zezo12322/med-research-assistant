@@ -1,0 +1,27 @@
+name: Feature proposal
+description: Describe a real user problem and how to verify the proposed change.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Use invented examples only. Do not include confidential research or patient information."
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem
+      description: Who needs this, and what happens in the current app?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior and acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy, compatibility and alternatives
+      description: Consider storage, exports, existing records and simpler alternatives.
+    validations:
+      required: true

@@ -1,3 +1,5 @@
+> Historical project notes: feature status and security claims below may be outdated. Use [the current README](README.md) and [privacy limitations](docs/PRIVACY.md) for verified scope.
+
 # Changelog / سجل التغييرات
 
 All notable changes to this project will be documented in this file.

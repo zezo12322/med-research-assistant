@@ -1,3 +1,5 @@
+> Historical project notes: feature status and security claims below may be outdated. Use [the current README](README.md) and [privacy limitations](docs/PRIVACY.md) for verified scope.
+
 # Final Project Summary / ملخص المشروع النهائي
 
 ## ✅ What Has Been Created / ما تم إنشاؤه

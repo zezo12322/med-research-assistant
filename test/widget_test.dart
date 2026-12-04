@@ -1,16 +1,31 @@
-// Basic Flutter widget test for Med Research Assistant
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:med_research_assistant/main.dart';
+import 'package:med_research_assistant/features/auth/presentation/screens/lock_screen.dart';
+import 'package:med_research_assistant/features/auth/providers/auth_provider.dart';
+import 'helpers/unavailable_biometrics.dart';
 
 void main() {
-  testWidgets('App launches successfully', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MedResearchApp());
+  testWidgets('Existing PIN opens the locked entry screen', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'encrypted_user_pin': 'synthetic unreadable PIN',
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(
+            (ref) => AuthNotifier(localAuth: UnavailableBiometrics()),
+          ),
+        ],
+        child: const MaterialApp(home: LockScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    // Verify that the app launches without errors
-    expect(find.byType(MaterialApp), findsOneWidget);
+    expect(find.byType(LockScreen), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

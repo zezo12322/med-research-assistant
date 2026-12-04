@@ -83,6 +83,22 @@ coverage/
 # Environment files
 .env
 .env.local
+.env.*
+!.env.example
+
+# Local research exports, medical images and signing credentials
+exports/
+patient_data/
+*.csv
+*.tsv
+*.dcm
+*.dicom
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+/android/build/
 
 # Database files (for local development)
 *.db
