@@ -1,3 +1,5 @@
+apply(from = "fix-namespaces.gradle")
+
 allprojects {
     repositories {
         google()

@@ -42,6 +42,11 @@ Tests cover native Isar migration and reopen, exact record/draft preservation, k
 
 ## Contribute
 
+Flutter developers can follow the [synthetic pilot guide](docs/FLUTTER_PILOT.md)
+for an isolated Android build, a short trial and reproducible feedback. The CI
+pipeline includes a separate native Android migration acceptance job; only a
+successful run produces its pilot artifact and report.
+
 Start with [CONTRIBUTING.md](CONTRIBUTING.md), our [Code of Conduct](CODE_OF_CONDUCT.md), and the [adoption roadmap](docs/ADOPTION_ROADMAP.md). Bug and feature templates ask for synthetic examples only. Do not attach patient records, medical images, database files, credentials or unsanitised logs to public issues.
 
 Report security concerns privately using [SECURITY.md](SECURITY.md).

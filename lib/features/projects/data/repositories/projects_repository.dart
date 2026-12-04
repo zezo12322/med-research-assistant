@@ -13,6 +13,11 @@ class ProjectsRepository {
       : _db = database ?? IsarService.instance;
   final EncryptedDatabase _db;
   final _uuid = const Uuid();
+  Future<Map<String, dynamic>?> readDraft(String projectId) =>
+      _db.readDraft(projectId);
+  Future<void> saveDraft(String projectId, Map<String, dynamic> draft) =>
+      _db.saveDraft(projectId, draft);
+  Future<void> deleteDraft(String projectId) => _db.deleteDraft(projectId);
   static List<Map<String, dynamic>> _table(
           Map<String, dynamic> state, String name) =>
       (state[name] as List).cast<Map<String, dynamic>>();

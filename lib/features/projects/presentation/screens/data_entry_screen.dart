@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
-import '../../../../core/database/isar_service.dart';
 import 'dart:io';
 import '../../data/models/form_field_model.dart';
 import '../../data/models/patient_entry_model.dart';
@@ -97,7 +96,7 @@ class _DataEntryScreenState extends ConsumerState<DataEntryScreen> {
       }
     }
     try {
-      await IsarService.instance.saveDraft(widget.projectId, draft);
+      await ref.read(projectsRepositoryProvider).saveDraft(widget.projectId, draft);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft could not be saved safely. Keep this screen open and retry.')));
@@ -106,11 +105,11 @@ class _DataEntryScreenState extends ConsumerState<DataEntryScreen> {
   }
 
   Future<void> _loadDraft() async {
-    final draft = await IsarService.instance.readDraft(widget.projectId);
+    final draft = await ref.read(projectsRepositoryProvider).readDraft(widget.projectId);
     if (draft != null) _values.addAll(draft);
   }
 
-  Future<void> _clearDraft() => IsarService.instance.deleteDraft(widget.projectId);
+  Future<void> _clearDraft() => ref.read(projectsRepositoryProvider).deleteDraft(widget.projectId);
 
   Future<void> _saveEntry() async {
     if (!_formKey.currentState!.validate()) {

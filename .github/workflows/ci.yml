@@ -44,3 +44,53 @@ jobs:
       - name: Test
         if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
         run: flutter test -j 1 --reporter expanded
+
+  android-evaluation:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: "3.35.6"
+          channel: stable
+          cache: false
+      - name: Prepare locked source
+        run: |
+          flutter config --no-analytics
+          flutter pub get --enforce-lockfile
+          dart run build_runner build --delete-conflicting-outputs
+      - name: Build isolated synthetic pilot
+        run: python3 tool/build_evaluation.py --mode pilot
+      - name: Enable emulator acceleration on this ephemeral runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify native migration across APK replacement and cold restarts
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: python3 tool/run_android_acceptance.py --device emulator-5554 --run-id ci-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Upload verified pilot and synthetic acceptance report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: synthetic-flutter-pilot-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            build/evaluation_artifacts/research-assistant-pilot-debug.apk
+            build/evaluation_artifacts/research-assistant-pilot-debug.json
+            build/evaluation_artifacts/android-acceptance.json

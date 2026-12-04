@@ -1,0 +1,43 @@
+name: Flutter pilot feedback
+description: Report a synthetic-data trial or reproducible developer finding
+title: "[Pilot]: "
+body:
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Synthetic data only
+      options:
+        - label: This report uses invented data and contains no patient information, secret keys, private PINs, database files or raw device logs.
+          required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Build commit and artifact name
+      description: Copy the commit from the build metadata or successful Actions run.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Device or emulator, Android API, Flutter version if building locally
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Task and exact reproduction steps
+      description: Describe only synthetic inputs; a tiny example is enough.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed result
+      description: Include any data loss, unclear action or layout problem you actually observed.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Optional suggestion or contribution interest
+      description: No contribution, star, fork or positive review is required.

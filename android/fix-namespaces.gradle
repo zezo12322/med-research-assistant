@@ -1,29 +1,18 @@
-// Fix missing namespaces in Flutter plugins for AGP 8+
-allprojects {
-    afterEvaluate { project ->
-        if (project.hasProperty('android')) {
-            def android = project.android
-            
-            // Check if it's a library and namespace is not set
-            if (android.hasProperty('namespace') && android.namespace == null) {
-                // Try to read package from AndroidManifest.xml
-                def manifestFile = file("${project.projectDir}/src/main/AndroidManifest.xml")
-                if (manifestFile.exists()) {
-                    def manifestText = manifestFile.text
-                    def packageMatcher = (manifestText =~ /package\s*=\s*["']([^"']+)["']/)
-                    
-                    if (packageMatcher.find()) {
-                        def packageName = packageMatcher.group(1)
-                        android.namespace = packageName
-                        println("✓ Auto-fixed namespace for ${project.name}: ${packageName}")
-                    } else {
-                        // Fallback: generate from project name
-                        def fallbackNamespace = "com.${project.name.replaceAll('[^a-zA-Z0-9]', '_')}"
-                        android.namespace = fallbackNamespace
-                        println("⚠ Fallback namespace for ${project.name}: ${fallbackNamespace}")
-                    }
-                }
+// Isar 3.1.0+1 predates AGP 8 namespaces. Keep its native binary/schema
+// unchanged and generate a compatible manifest inside the build directory.
+// No files in the shared Pub cache are modified.
+subprojects { target ->
+    target.plugins.withId("com.android.library") {
+        if (target.name == "isar_flutter_libs") {
+            def android = target.extensions.getByName("android")
+            if (android.namespace == null || android.namespace.isEmpty()) {
+                android.namespace = "dev.isar.isar_flutter_libs"
             }
+            def original = new File(target.projectDir, "src/main/AndroidManifest.xml")
+            def generated = target.layout.buildDirectory.file("compat/AndroidManifest.xml").get().asFile
+            generated.parentFile.mkdirs()
+            generated.setText(original.getText("UTF-8").replaceFirst(/\s+package=["']dev\.isar\.isar_flutter_libs["']/, ""), "UTF-8")
+            android.sourceSets.getByName("main").manifest.srcFile(generated)
         }
     }
 }
