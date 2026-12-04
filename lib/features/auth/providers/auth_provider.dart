@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../../core/storage/secure_storage_service.dart';
+import '../../../core/storage/credential_store.dart';
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   return AuthNotifier();
@@ -11,12 +12,14 @@ class AuthState {
   final bool hasPinSet;
   final bool isBiometricAvailable;
   final bool isInitialized; // Track if initialization is complete
+  final bool storageUnavailable;
 
   AuthState({
     this.isAuthenticated = false,
     this.hasPinSet = false,
     this.isBiometricAvailable = false,
     this.isInitialized = false,
+    this.storageUnavailable = false,
   });
 
   AuthState copyWith({
@@ -24,12 +27,14 @@ class AuthState {
     bool? hasPinSet,
     bool? isBiometricAvailable,
     bool? isInitialized,
+    bool? storageUnavailable,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       hasPinSet: hasPinSet ?? this.hasPinSet,
       isBiometricAvailable: isBiometricAvailable ?? this.isBiometricAvailable,
       isInitialized: isInitialized ?? this.isInitialized,
+      storageUnavailable: storageUnavailable ?? this.storageUnavailable,
     );
   }
 }
@@ -38,14 +43,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
   AuthNotifier({
     LocalAuthentication? localAuth,
     Future<bool> Function(String)? savePin,
+    CredentialStore? storage,
   })  : _localAuth = localAuth ?? LocalAuthentication(),
-        _savePin = savePin ?? SecureStorageService.savePin,
+        _storage = storage ?? SecureStorageService.instance,
+        _savePin =
+            savePin ?? (storage ?? SecureStorageService.instance).savePin,
         super(AuthState()) {
     _init();
   }
 
   final LocalAuthentication _localAuth;
   final Future<bool> Function(String) _savePin;
+  final CredentialStore _storage;
 
   Future<void> _init() async {
     try {
@@ -56,19 +65,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
         hasPinSet: hasPin,
         isBiometricAvailable: hasBiometric,
         isInitialized: true, // Mark as initialized
+        storageUnavailable: false,
       );
     } catch (e) {
       state = state.copyWith(
-          isInitialized: true); // Still mark as initialized even on error
+          isInitialized: true,
+          storageUnavailable: true,
+          isAuthenticated: false);
     }
   }
 
-  Future<bool> _checkIfPinExists() async {
-    try {
-      return await SecureStorageService.hasPin();
-    } catch (e) {
-      return false;
-    }
+  Future<bool> _checkIfPinExists() => _storage.hasPin();
+
+  Future<void> retryStorage() async {
+    state = state.copyWith(isInitialized: false);
+    await _init();
   }
 
   Future<bool> _checkBiometric() async {
@@ -89,7 +100,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       if (saved) {
         // Verify it was saved by reading it back
-        final readBack = await SecureStorageService.readPin();
+        final readBack = await _storage.readPin();
 
         if (readBack == pin) {
           state = state.copyWith(hasPinSet: true);
@@ -99,13 +110,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       return false;
     } catch (e) {
+      state = state.copyWith(storageUnavailable: true, isAuthenticated: false);
       return false;
     }
   }
 
   Future<bool> verifyPin(String pin) async {
     try {
-      final storedPin = await SecureStorageService.readPin();
+      final storedPin = await _storage.readPin();
 
       if (storedPin == null) {
         return false;
@@ -118,11 +130,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       return false;
     } catch (e) {
+      state = state.copyWith(storageUnavailable: true, isAuthenticated: false);
       return false;
     }
   }
 
   Future<bool> authenticateWithBiometric() async {
+    if (state.storageUnavailable ||
+        !state.hasPinSet ||
+        !await _storage.isBiometricEnabled()) {
+      return false;
+    }
     try {
       final authenticated = await _localAuth.authenticate(
         localizedReason: 'Authenticate to access medical research data',
@@ -148,7 +166,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<bool> changePin(String oldPin, String newPin) async {
     // Verify old PIN without changing auth state
-    final storedPin = await SecureStorageService.readPin();
+    final storedPin = await _storage.readPin();
     if (storedPin == oldPin) {
       return await setPin(newPin);
     }
@@ -156,15 +174,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> resetPin() async {
-    await SecureStorageService.deletePin();
+    await _storage.deletePin();
     state = state.copyWith(hasPinSet: false, isAuthenticated: false);
   }
 
   Future<bool> isBiometricEnabled() async {
-    return await SecureStorageService.isBiometricEnabled();
+    return await _storage.isBiometricEnabled();
   }
 
   Future<void> setBiometricEnabled(bool enabled) async {
-    await SecureStorageService.setBiometricEnabled(enabled);
+    await _storage.setBiometricEnabled(enabled);
   }
 }

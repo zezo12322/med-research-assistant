@@ -99,6 +99,8 @@ patient_data/
 *.jks
 *.keystore
 /android/build/
+/libisar.*
+/isar.dll
 
 # Database files (for local development)
 *.db

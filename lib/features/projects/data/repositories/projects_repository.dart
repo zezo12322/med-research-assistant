@@ -1,330 +1,206 @@
-import 'package:isar/isar.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/database/isar_service.dart';
+import '../../../../core/database/encrypted_database.dart';
+import '../../../../core/database/research_snapshot.dart';
 import '../models/project_model.dart';
 import '../models/form_field_model.dart';
 import '../models/patient_entry_model.dart';
 import '../models/field_value_model.dart';
 
+/// Keeps the public app API while persisting only encrypted snapshots in Isar.
 class ProjectsRepository {
-  final Isar _isar = IsarService.instance;
+  ProjectsRepository({EncryptedDatabase? database})
+      : _db = database ?? IsarService.instance;
+  final EncryptedDatabase _db;
   final _uuid = const Uuid();
+  static List<Map<String, dynamic>> _table(
+          Map<String, dynamic> state, String name) =>
+      (state[name] as List).cast<Map<String, dynamic>>();
+  static Map<String, dynamic>? _find(
+          Map<String, dynamic> state, String table, String key, String id) =>
+      _table(state, table).where((row) => row[key] == id).firstOrNull;
+  static int _nextId(Map<String, dynamic> state, String table) =>
+      _table(state, table).fold<int>(
+          0, (max, row) => (row['id'] as int) > max ? row['id'] as int : max) +
+      1;
 
-  // Projects CRUD
   Future<String> createProject(String name, String? description) async {
-    final projectId = _uuid.v4();
-    final project = ProjectModel()
-      ..projectId = projectId
-      ..name = name
-      ..description = description
-      ..createdAt = DateTime.now()
-      ..entryCount = 0
-      ..isArchived = false;
-
-    await _isar.writeTxn(() async {
-      await _isar.projectModels.put(project);
+    final id = _uuid.v4();
+    await _db.transact<void>((state) {
+      final model = ProjectModel()
+        ..id = _nextId(state, 'projects')
+        ..projectId = id
+        ..name = name
+        ..description = description
+        ..createdAt = DateTime.now();
+      (state['projects'] as List).add(projectRow(model));
     });
-
-    return projectId;
+    return id;
   }
 
-  Stream<List<ProjectModel>> watchAllProjects() {
-    return _isar.projectModels
-        .where()
-        .filter()
-        .isArchivedEqualTo(false)
-        .sortByCreatedAtDesc()
-        .watch(fireImmediately: true);
+  Stream<List<ProjectModel>> watchAllProjects() => _db.watch().map((state) {
+        final projects = rows(state, 'projects')
+            .map(projectModel)
+            .where((p) => !p.isArchived)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return projects;
+      });
+  Stream<ProjectModel?> watchProject(String id) => _db.watch().map((state) {
+        final row = _find(state, 'projects', 'projectId', id);
+        return row == null ? null : projectModel(row);
+      });
+  Future<ProjectModel?> getProject(String id) async {
+    final row = _find(_db.snapshot(), 'projects', 'projectId', id);
+    return row == null ? null : projectModel(row);
   }
 
-  Stream<ProjectModel?> watchProject(String projectId) {
-    return _isar.projectModels
-        .where()
-        .filter()
-        .projectIdEqualTo(projectId)
-        .watch(fireImmediately: true)
-        .map((projects) => projects.isNotEmpty ? projects.first : null);
-  }
-
-  Future<ProjectModel?> getProject(String projectId) async {
-    return await _isar.projectModels
-        .where()
-        .filter()
-        .projectIdEqualTo(projectId)
-        .findFirst();
-  }
-
-  Future<void> updateProject(String projectId, String name, String? description) async {
-    await _isar.writeTxn(() async {
-      final project = await getProject(projectId);
-      if (project != null) {
-        project.name = name;
-        project.description = description;
-        project.updatedAt = DateTime.now();
-        await _isar.projectModels.put(project);
-      }
-    });
-  }
-
-  Future<void> deleteProject(String projectId) async {
-    await _isar.writeTxn(() async {
-      // Delete all related data
-      await _deleteProjectData(projectId);
-      
-      // Delete project
-      final project = await getProject(projectId);
-      if (project != null) {
-        await _isar.projectModels.delete(project.id);
-      }
-    });
-  }
-
-  Future<void> _deleteProjectData(String projectId) async {
-    // Delete all fields
-    final fields = await _isar.formFieldModels
-        .where()
-        .filter()
-        .projectIdEqualTo(projectId)
-        .findAll();
-    
-    for (final field in fields) {
-      await _isar.formFieldModels.delete(field.id);
-    }
-
-    // Delete all entries and their values
-    final entries = await _isar.patientEntryModels
-        .where()
-        .filter()
-        .projectIdEqualTo(projectId)
-        .findAll();
-    
-    for (final entry in entries) {
-      // Delete field values
-      final values = await _isar.fieldValueModels
-          .where()
-          .filter()
-          .entryIdEqualTo(entry.entryId)
-          .findAll();
-      
-      for (final value in values) {
-        await _isar.fieldValueModels.delete(value.id);
-      }
-      
-      // Delete entry
-      await _isar.patientEntryModels.delete(entry.id);
-    }
-  }
-
-  // Form Fields CRUD
-  Future<void> createFormField({
-    required String projectId,
-    required String label,
-    required String fieldType,
-    String? dropdownOptions,
-    required int order,
-    bool isRequired = false,
-    String? hint,
-  }) async {
-    final fieldId = _uuid.v4();
-    final field = FormFieldModel()
-      ..fieldId = fieldId
-      ..projectId = projectId
-      ..label = label
-      ..fieldType = fieldType
-      ..dropdownOptions = dropdownOptions
-      ..order = order
-      ..isRequired = isRequired
-      ..hint = hint
-      ..createdAt = DateTime.now();
-
-    await _isar.writeTxn(() async {
-      await _isar.formFieldModels.put(field);
-    });
-  }
-
-  Future<List<FormFieldModel>> getProjectFields(String projectId) async {
-    return await _isar.formFieldModels
-        .where()
-        .filter()
-        .projectIdEqualTo(projectId)
-        .sortByOrder()
-        .findAll();
-  }
-
-  Future<void> deleteFormField(String fieldId) async {
-    await _isar.writeTxn(() async {
-      final field = await _isar.formFieldModels
-          .where()
-          .filter()
-          .fieldIdEqualTo(fieldId)
-          .findFirst();
-      
-      if (field != null) {
-        await _isar.formFieldModels.delete(field.id);
-      }
-    });
-  }
-
-  // Patient Entries CRUD
-  Future<String> createNewPatientEntry(String projectId) async {
-    final entryId = _uuid.v4();
-    final entry = PatientEntryModel()
-      ..entryId = entryId
-      ..projectId = projectId
-      ..createdAt = DateTime.now();
-
-    await _isar.writeTxn(() async {
-      await _isar.patientEntryModels.put(entry);
-      
-      // Update project entry count
-      final project = await getProject(projectId);
-      if (project != null) {
-        project.entryCount++;
-        await _isar.projectModels.put(project);
-      }
-    });
-
-    return entryId;
-  }
-
-  Future<List<PatientEntryModel>> getProjectEntries(String projectId) async {
-    return await _isar.patientEntryModels
-        .where()
-        .filter()
-        .projectIdEqualTo(projectId)
-        .sortByCreatedAtDesc()
-        .findAll();
-  }
-
-  Future<void> deletePatientEntry(String entryId) async {
-    await _isar.writeTxn(() async {
-      final entry = await _isar.patientEntryModels
-          .where()
-          .filter()
-          .entryIdEqualTo(entryId)
-          .findFirst();
-      
-      if (entry != null) {
-        // Delete all field values
-        final values = await _isar.fieldValueModels
-            .where()
-            .filter()
-            .entryIdEqualTo(entryId)
-            .findAll();
-        
-        for (final value in values) {
-          await _isar.fieldValueModels.delete(value.id);
+  Future<ProjectModel?> getProjectById(String id) => getProject(id);
+  Future<void> updateProject(String id, String name, String? description) =>
+      _db.transact<void>((state) {
+        final row = _find(state, 'projects', 'projectId', id);
+        if (row != null) {
+          row['name'] = name;
+          row['description'] = description;
+          row['updatedAt'] = DateTime.now().toIso8601String();
         }
-        
-        // Update project entry count
-        final project = await getProject(entry.projectId);
-        if (project != null && project.entryCount > 0) {
-          project.entryCount--;
-          await _isar.projectModels.put(project);
-        }
-        
-        // Delete entry
-        await _isar.patientEntryModels.delete(entry.id);
-      }
-    });
-  }
+      });
+  Future<void> deleteProject(String id) => _db.transact<void>((state) {
+        final entries = _table(state, 'entries')
+            .where((e) => e['projectId'] == id)
+            .map((e) => e['entryId'])
+            .toSet();
+        final fields = _table(state, 'fields')
+            .where((f) => f['projectId'] == id)
+            .map((f) => f['fieldId'])
+            .toSet();
+        (state['values'] as List).removeWhere((v) =>
+            entries.contains(v['entryId']) || fields.contains(v['fieldId']));
+        (state['entries'] as List).removeWhere((e) => e['projectId'] == id);
+        (state['fields'] as List).removeWhere((f) => f['projectId'] == id);
+        (state['projects'] as List).removeWhere((p) => p['projectId'] == id);
+        (state['drafts'] as Map).remove(id);
+      });
 
-  // Field Values CRUD
-  Future<void> saveFieldValue({
-    required String entryId,
-    required String fieldId,
-    String? textValue,
-    String? imagePath,
-  }) async {
-    await _isar.writeTxn(() async {
-      // Check if value already exists
-      final existing = await _isar.fieldValueModels
-          .where()
-          .filter()
-          .entryIdEqualTo(entryId)
-          .and()
-          .fieldIdEqualTo(fieldId)
-          .findFirst();
-
-      if (existing != null) {
-        // Update existing
-        existing.textValue = textValue;
-        existing.imagePath = imagePath;
-        existing.updatedAt = DateTime.now();
-        await _isar.fieldValueModels.put(existing);
-      } else {
-        // Create new
-        final value = FieldValueModel()
-          ..entryId = entryId
-          ..fieldId = fieldId
-          ..textValue = textValue
-          ..imagePath = imagePath
+  Future<void> createFormField(
+          {required String projectId,
+          required String label,
+          required String fieldType,
+          String? dropdownOptions,
+          required int order,
+          bool isRequired = false,
+          String? hint}) =>
+      _db.transact<void>((state) {
+        final field = FormFieldModel()
+          ..id = _nextId(state, 'fields')
+          ..fieldId = _uuid.v4()
+          ..projectId = projectId
+          ..label = label
+          ..fieldType = fieldType
+          ..dropdownOptions = dropdownOptions
+          ..order = order
+          ..isRequired = isRequired
+          ..hint = hint
           ..createdAt = DateTime.now();
-        await _isar.fieldValueModels.put(value);
-      }
-    });
+        (state['fields'] as List).add(fieldRow(field));
+      });
+  Future<List<FormFieldModel>> getProjectFields(String id) async =>
+      rows(_db.snapshot(), 'fields')
+          .where((f) => f['projectId'] == id)
+          .map(fieldModel)
+          .toList()
+        ..sort((a, b) => a.order.compareTo(b.order));
+  Future<List<FormFieldModel>> getFormFields(String id) => getProjectFields(id);
+  Future<void> deleteFormField(String id) => _db.transact<void>((state) {
+        // Preserve historic values when a form field is removed, as the old app did.
+        (state['fields'] as List).removeWhere((f) => f['fieldId'] == id);
+      });
+
+  Future<String> createNewPatientEntry(String projectId) async {
+    final entry = PatientEntryModel()
+      ..entryId = _uuid.v4()
+      ..projectId = projectId
+      ..createdAt = DateTime.now();
+    await createPatientEntry(entry);
+    return entry.entryId;
   }
 
-  Future<Map<String, FieldValueModel>> getEntryValues(String entryId) async {
-    final values = await _isar.fieldValueModels
-        .where()
-        .filter()
-        .entryIdEqualTo(entryId)
-        .findAll();
+  Future<void> createPatientEntry(PatientEntryModel entry) =>
+      _db.transact<void>((state) {
+        if (_find(state, 'entries', 'entryId', entry.entryId) != null) {
+          throw StateError('Entry already exists');
+        }
+        entry.id = _nextId(state, 'entries');
+        (state['entries'] as List)
+            .add(entryRow(entry, entry.fieldValues.map((v) => v.id).toList()));
+        final project = _find(state, 'projects', 'projectId', entry.projectId);
+        if (project != null) {
+          project['entryCount'] = (project['entryCount'] as int) + 1;
+        }
+      });
+  Future<List<PatientEntryModel>> getProjectEntries(String id) async {
+    final state = _db.snapshot();
+    return rows(state, 'entries')
+        .where((e) => e['projectId'] == id)
+        .map((e) => entryModel(e, rows(state, 'values')))
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
 
-    return {for (var value in values) value.fieldId: value};
+  Future<void> updatePatientEntry(PatientEntryModel entry) =>
+      _db.transact<void>((state) {
+        final row = _find(state, 'entries', 'entryId', entry.entryId);
+        if (row != null) {
+          row['updatedAt'] = DateTime.now().toIso8601String();
+          row['links'] = entry.fieldValues.map((v) => v.id).toList();
+        }
+      });
+  Future<void> deletePatientEntry(String id) => _db.transact<void>((state) {
+        final entry = _find(state, 'entries', 'entryId', id);
+        if (entry == null) return;
+        final project =
+            _find(state, 'projects', 'projectId', entry['projectId'] as String);
+        if (project != null && (project['entryCount'] as int) > 0) {
+          project['entryCount'] = (project['entryCount'] as int) - 1;
+        }
+        (state['values'] as List).removeWhere((v) => v['entryId'] == id);
+        (state['entries'] as List).removeWhere((e) => e['entryId'] == id);
+      });
+
+  Future<void> saveFieldValue(
+          {required String entryId,
+          required String fieldId,
+          String? textValue,
+          String? imagePath}) =>
+      _db.transact<void>((state) {
+        final existing = _table(state, 'values')
+            .where((v) => v['entryId'] == entryId && v['fieldId'] == fieldId)
+            .firstOrNull;
+        if (existing != null) {
+          existing['textValue'] = textValue;
+          existing['imagePath'] = imagePath;
+          existing['updatedAt'] = DateTime.now().toIso8601String();
+        } else {
+          final value = FieldValueModel()
+            ..id = _nextId(state, 'values')
+            ..entryId = entryId
+            ..fieldId = fieldId
+            ..textValue = textValue
+            ..imagePath = imagePath
+            ..createdAt = DateTime.now();
+          (state['values'] as List).add(valueRow(value));
+          final entry = _find(state, 'entries', 'entryId', entryId);
+          if (entry != null) (entry['links'] as List).add(value.id);
+        }
+      });
+  Future<Map<String, FieldValueModel>> getEntryValues(String id) async {
+    final values = rows(_db.snapshot(), 'values')
+        .where((v) => v['entryId'] == id)
+        .map(valueModel);
+    return {for (final value in values) value.fieldId: value};
   }
-  
-  // Additional helper methods
-  Future<ProjectModel?> getProjectById(String projectId) async {
-    return await getProject(projectId);
-  }
-  
-  Future<List<FormFieldModel>> getFormFields(String projectId) async {
-    return await getProjectFields(projectId);
-  }
-  
-  Future<void> updatePatientEntry(PatientEntryModel entry) async {
-    await _isar.writeTxn(() async {
-      final existing = await _isar.patientEntryModels
-          .where()
-          .filter()
-          .entryIdEqualTo(entry.entryId)
-          .findFirst();
-      
-      if (existing != null) {
-        existing.updatedAt = DateTime.now();
-        await _isar.patientEntryModels.put(existing);
-        
-        // Save field values links
-        await existing.fieldValuesLink.save();
-      }
-    });
-  }
-  
-  Future<void> createPatientEntry(PatientEntryModel entry) async {
-    await _isar.writeTxn(() async {
-      await _isar.patientEntryModels.put(entry);
-      
-      // Save field values links
-      await entry.fieldValuesLink.save();
-      
-      // Update project entry count
-      final project = await getProject(entry.projectId);
-      if (project != null) {
-        project.entryCount++;
-        await _isar.projectModels.put(project);
-      }
-    });
-  }
-  
-  // Delete all data
-  Future<void> deleteAllData() async {
-    await _isar.writeTxn(() async {
-      await _isar.projectModels.clear();
-      await _isar.formFieldModels.clear();
-      await _isar.patientEntryModels.clear();
-      await _isar.fieldValueModels.clear();
-    });
-  }
+
+  Future<void> deleteAllData() => _db.transact<void>((state) {
+        state.addAll(emptySnapshot());
+      });
 }

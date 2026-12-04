@@ -1,45 +1,45 @@
-# Privacy and security limitations
+# Privacy and security boundaries
 
-This document describes observed source behavior, not a compliance assessment or a certification. Evaluate using synthetic data only. The project has not demonstrated that it is suitable for identifiable patient information.
+The current development branch encrypts research records and drafts and uses OS-backed credential storage. This is source behavior with automated tests, not a security certification, regulatory compliance assessment or approval for identifiable patient data. Use synthetic data for evaluation until device validation is complete.
 
-## Where data goes
+## Storage map
 
-| Data | Source behavior | Consequence |
+| Data | Current behavior | Remaining boundary |
 | --- | --- | --- |
-| Projects, entries, field values | Isar in the application documents directory | No app-level database encryption is configured |
-| Draft forms | JSON in SharedPreferences, keyed by project | Unencrypted values persist outside Isar |
-| PIN | Legacy AES ciphertext in SharedPreferences using a key and fixed IV bundled in source | Recoverable by someone who can inspect the app; not a secure credential store |
-| Images | Picker paths are held as field values/references | No verified encrypted image vault, retention policy or complete image deletion |
-| CSV | Plaintext in the documents directory; share sheet after a user action | Exports persist; recipients and destination apps can retain copies |
-| Fonts | google_fonts is used without bundled fonts or runtime-fetch opt-out | Network access may occur where the platform permits it; fully offline behavior is unverified |
+| Projects, form fields, entries, field values, IDs, dates and draft contents | One AES-256-GCM authenticated snapshot inside a dedicated Isar database | Isar file headers, schema name, size and access patterns remain visible |
+| Database key | Random 256-bit key in flutter_secure_storage; never derived from the app PIN or bundled in source | OS keystore/keychain availability and device security are required |
+| PIN | Verified, staged two-slot OS secure-storage record with an activation pointer | App PIN protects the UI; it is not the database encryption key |
+| Old database/drafts/PIN | Imported and removed only after destination verification | Failed migrations retain source material; prior backups/flash remnants cannot be securely erased by this migration |
+| Images | Image paths are encrypted with the record | Actual camera/gallery files and EXIF have not been moved into an encrypted image vault |
+| CSV | Plaintext export after an explicit user action; formula protection remains | Files persist and destination apps can retain copies; this is not anonymisation |
+| Fonts | Existing google_fonts behavior | Fonts may fetch at runtime on platforms permitting network access |
 
-No cloud sync, analytics client or patient-data upload client was identified in the reviewed Dart source. This is not a network traffic audit. Sharing, OS backup and dependencies must be considered separately. Isar Inspector is disabled by this readiness change.
+The new Isar file contains ciphertext only for application records and drafts. Isar 3 does not provide native database encryption; its durable transactions store a single AES-GCM envelope, including encrypted application IDs and migration fingerprints. This does not encrypt the Isar file format itself.
 
-## Authentication limits
+## Upgrade safety
 
-The legacy AES key has a valid 32-byte length, but is bundled with a fixed IV and shared across installations. A local synthetic test confirmed that PIN saving can succeed. This does not make the storage secure. No key bytes are reproduced here. A secure fix needs a tested migration and recovery design, not simply a new constant that could make stored credentials unreadable.
+Read [STORAGE_MIGRATION.md](STORAGE_MIGRATION.md). The importer reads the existing default Isar database and every known draft key. It preserves complete rows, numeric and UUID IDs, timestamps, optional values, archive flags and entry/value link IDs. The app repository API remains available to the existing screens.
 
-This branch removes credential-related logging, retains an unreadable PIN instead of deleting it during a read, and avoids deleting an old PIN before preparing its replacement. These changes reduce data-loss/reset risks; they do not fix the underlying storage scheme.
+The destination uses a different file and schema, with fresh nonces and an authentication tag. It is closed and reopened, decrypted and compared with the full source snapshot before cleanup. Source fingerprints prevent cleanup if an older app or other writer changed the source. Interrupted cleanup is retried using the already verified destination.
 
-There is no verified PIN attempt throttling, OS-keystore migration, secure recovery, reliable authentication-error state or complete lifecycle/screen-capture protection. Biometric settings and hardware behavior need device tests. Do not treat the lock screen as an encryption boundary.
+Missing keys, corrupt envelopes, unsupported versions, unreadable PINs and unavailable secure storage block startup. They do not create an empty database, regenerate an existing database key or redirect the user to fresh PIN setup.
 
-## Export limits
+## Platform credential storage
 
-Both CSV screens use shared text protection for formula-like cells and safe file names. A leading apostrophe is added to risky text (including headers), and is part of the exported data. Valid finite numeric fields retain their signed values. Images export as a marker. This protection is not de-identification or a guarantee about every spreadsheet importer.
+The adapter uses flutter_secure_storage with Android encrypted SharedPreferences and Apple Keychain accessibility restricted to the unlocked device, without iCloud synchronisation. Other platforms use the plugin's OS backend. There is no fallback that saves new PINs or master keys in ordinary SharedPreferences.
 
-Exports remain plaintext and can contain identifiers from any field. Review content and sharing destinations. No automatic export expiry or secure deletion is implemented.
+The original fixed AES key/IV remains only in the legacy PIN importer, so existing installations can upgrade. It is never used to encrypt new records, drafts or credentials. PIN staging verifies the inactive slot before switching the active pointer and keeps the previous secure slot on a failed replacement.
 
-## Before any real-data pilot
+Android app backup is disabled in the manifest. Existing backups are not revoked. Apple device-bound keys should not be assumed to accompany a database restored to another device. Loss of the key is a recovery failure, not permission to reset data.
 
-1. Design storage, draft and image protection with platform-keystore-backed key management; test migration, recovery and rollback without losing existing records.
-2. Harden PIN setup and replacement, model read failures explicitly, add attempt controls, and test background/foreground, camera and biometric flows on Android and iOS.
-3. Define deletion, backup, retention and export policies. Verify OS backups and temporary files on real devices.
-4. Verify platform permissions and release signing; the Android release configuration currently uses debug signing. Complete a native build and permission review.
-5. Test fonts and offline behavior; bundle required font assets with their licences or choose a documented fallback.
-6. Have the responsible institution assess the intended workflow, consent, access controls and applicable obligations.
+## Limits before real-data use
 
-No HIPAA, GDPR or other regulatory compliance claim is made. There is no evidence here establishing Claude programme eligibility.
+- Run the documented upgrade, force-stop/restart and locked-device tests on Android and iOS with synthetic fixtures. Automated tests use real native Isar files but fake OS-secret stores for fault injection; they do not prove hardware keystore behavior.
+- Keep application IDs, signing identity and OS keychain service stable during upgrades. Do not uninstall or clear app data as a troubleshooting step.
+- Review images, exports, screenshot/background previews, backups, permissions, release signing and retention. Android release configuration still uses debug signing.
+- The decrypted snapshot is held in process memory while the app runs. The UI lock does not erase all process memory or defend against a compromised/rooted OS.
+- PIN attempt throttling and a complete recovery workflow are not implemented. The storage upgrade does not turn the app PIN into a cryptographic security boundary.
+- This first encrypted adapter rewrites a complete snapshot per transaction. Benchmark representative synthetic workloads before large studies; it does not promise large-dataset performance.
+- No network traffic audit, clinical validation or HIPAA/GDPR compliance assessment has been performed. No vendor programme eligibility is claimed.
 
-## Contributing safely
-
-Public examples must be invented, not copied from clinical systems. Removing a name alone is insufficient. Do not commit exports, medical images, databases, tokens, screenshots of real records or unsanitised logs. The repository check is a narrow guardrail and cannot identify all sensitive data.
+No cloud sync, analytics client or patient-data upload client was added. Tests and public reports must contain invented data only.

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/database/isar_service.dart';
+import 'core/database/storage_gate.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/screens/lock_screen.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -10,8 +10,6 @@ import 'features/auth/providers/auth_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Initialize Isar Database
-  await IsarService.initialize();
   
   // Set preferred orientations
   await SystemChrome.setPreferredOrientations([
@@ -21,7 +19,7 @@ void main() async {
 
   runApp(
     const ProviderScope(
-      child: MedResearchApp(),
+      child: StorageGate(child: MedResearchApp()),
     ),
   );
 }

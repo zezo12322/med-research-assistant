@@ -12,8 +12,8 @@ These are proposed tasks grounded in current source. They have not been opened a
 
 | Task | Why it matters | Acceptance evidence |
 | --- | --- | --- |
-| PIN migration/recovery design | Current bundled key and preferences are unsuitable | Reviewed design plus migration, write-failure and recovery tests; device validation |
-| Draft retention and deletion | Draft JSON persists separately from Isar | Synthetic lifecycle tests and a documented deletion policy |
+| Native PIN upgrade validation | OS-backed migration now has fault tests; hardware behavior still needs proof | Same-app upgrade, reboot, locked-keystore and recovery results on Android/iOS |
+| Draft retention and deletion | Draft contents now migrate into encrypted Isar snapshots; device/backup lifecycle still needs review | Native lifecycle tests and a documented retention/deletion policy |
 | Export row builder | Two screens duplicate assembly | Same synthetic output, missing-field coverage, no plugin dependency |
 | Image lifecycle | Paths and orphan files are not fully managed | Capture/import/delete tests with synthetic images, including failures |
 | Offline fonts | Runtime font retrieval weakens offline promises | Licensed bundled assets or fallback; network-disabled device test |

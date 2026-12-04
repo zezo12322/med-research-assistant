@@ -2,13 +2,13 @@
 
 A Flutter prototype for offline research forms, project management, data entry and CSV export. The source is public; clinical deployment and protection of identifiable medical data have **not** been validated.
 
-**Use synthetic data while evaluating or contributing.** The Isar database, drafts and CSV exports are not encrypted by this app. The PIN implementation has known limitations. Read [privacy and security limitations](docs/PRIVACY.md) before use. This project does not claim regulatory compliance or eligibility for any vendor programme.
+**Use synthetic data while evaluating or contributing.** Research records and drafts now use AES-256-GCM encrypted storage, with the master key and PIN in OS secure storage. Images and CSV exports have separate privacy limits; native device validation is still required. Read [privacy and security limitations](docs/PRIVACY.md) before use. This project does not claim regulatory compliance or eligibility for any vendor programme.
 
 ## What is in the source
 
 - Custom fields: text, number, date, dropdown, boolean and image references.
-- Project and entry storage in Isar, with Riverpod state management.
-- PIN and biometric screens; these are not a substitute for encrypted data storage.
+- Encrypted project, entry, field-value and draft snapshots in Isar transactions, with Riverpod state management.
+- OS-backed PIN storage and a verified upgrade path from the original database/drafts/PIN format; see [storage migration](docs/STORAGE_MIGRATION.md).
 - CSV export and an explicit share action. Images are represented by a marker, not embedded.
 
 Android and iOS are the intended targets. Other platform folders are generated scaffolding, not evidence of supported builds. Arabic documentation is available in [README_AR.md](README_AR.md); full Arabic UI localisation is unfinished.
@@ -31,14 +31,14 @@ Use an emulator or a test device containing no real patient data. Do not regener
 
 ```sh
 python tool/check_repository.py
-dart format --output=none --set-exit-if-changed lib/features/export/services test
+python tool/check_dart_format.py
 flutter analyze --no-fatal-infos
-flutter test
+flutter test -j 1
 ```
 
-Run dependency installation and code generation first. CI fails on analyzer errors and warnings; existing informational lints are reported without blocking. Formatting is enforced on the new export utilities and tests; older source formatting is a separate cleanup.
+Run dependency installation and code generation first. CI fails on analyzer errors and warnings; existing informational lints are reported without blocking. Formatting is enforced on the storage/repository boundaries, export utilities and tests; generated code and older UI formatting are excluded.
 
-Tests cover spreadsheet formula protection, CSV round trips, field formatting, export file names, credential retention after a failed read, and rendering a locked screen. They do not certify database encryption, biometric behavior, native builds or a complete patient-data workflow.
+Tests cover native Isar migration and reopen, exact record/draft preservation, keystore failures, interruption/retry, encryption tampering, concurrent writes, PIN migration and startup blocking, plus CSV protection and formatting. They use synthetic records and fake OS-secret adapters for fault injection; actual Android/iOS keystore behavior, native builds and complete device workflows require separate validation.
 
 ## Contribute
 

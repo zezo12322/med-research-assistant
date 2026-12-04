@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/database/isar_service.dart';
 import 'dart:io';
-import 'dart:convert';
 import '../../data/models/form_field_model.dart';
 import '../../data/models/patient_entry_model.dart';
 import '../../providers/projects_provider.dart';
@@ -87,58 +86,31 @@ class _DataEntryScreenState extends ConsumerState<DataEntryScreen> {
     });
   }
   
-  // Save draft to SharedPreferences
+  // Draft contents share the authenticated encrypted database transaction.
   Future<void> _saveDraft() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final draftKey = 'draft_${widget.projectId}';
-      
-      // Collect current values
-      final draftData = <String, dynamic>{};
-      
-      for (var field in fields) {
-        if (_controllers.containsKey(field.fieldId)) {
-          draftData[field.fieldId] = _controllers[field.fieldId]!.text;
-        } else if (_values.containsKey(field.fieldId)) {
-          draftData[field.fieldId] = _values[field.fieldId];
-        }
+    final draft = <String, dynamic>{};
+    for (final field in fields) {
+      if (_controllers.containsKey(field.fieldId)) {
+        draft[field.fieldId] = _controllers[field.fieldId]!.text;
+      } else if (_values.containsKey(field.fieldId)) {
+        draft[field.fieldId] = _values[field.fieldId];
       }
-      
-      await prefs.setString(draftKey, json.encode(draftData));
-      print('💾 Draft auto-saved');
-    } catch (e) {
-      print('❌ Failed to save draft: $e');
+    }
+    try {
+      await IsarService.instance.saveDraft(widget.projectId, draft);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft could not be saved safely. Keep this screen open and retry.')));
+      }
     }
   }
-  
-  // Load draft from SharedPreferences
+
   Future<void> _loadDraft() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final draftKey = 'draft_${widget.projectId}';
-      final draftString = prefs.getString(draftKey);
-      
-      if (draftString != null) {
-        final draftData = json.decode(draftString) as Map<String, dynamic>;
-        _values.addAll(draftData);
-        print('📂 Draft loaded');
-      }
-    } catch (e) {
-      print('❌ Failed to load draft: $e');
-    }
+    final draft = await IsarService.instance.readDraft(widget.projectId);
+    if (draft != null) _values.addAll(draft);
   }
-  
-  // Clear draft after successful save
-  Future<void> _clearDraft() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final draftKey = 'draft_${widget.projectId}';
-      await prefs.remove(draftKey);
-      print('🗑️ Draft cleared');
-    } catch (e) {
-      print('❌ Failed to clear draft: $e');
-    }
-  }
+
+  Future<void> _clearDraft() => IsarService.instance.deleteDraft(widget.projectId);
 
   Future<void> _saveEntry() async {
     if (!_formKey.currentState!.validate()) {

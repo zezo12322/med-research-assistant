@@ -25,9 +25,9 @@ class _SetupPinScreenState extends ConsumerState<SetupPinScreen> {
   }
 
   Future<void> _setupPin() async {
-    if (_pinController.text.length < 4) {
+    if (!RegExp(r'^\d{4,6}$').hasMatch(_pinController.text)) {
       setState(() {
-        _errorMessage = 'PIN must be at least 4 digits';
+        _errorMessage = 'New PIN must contain 4 to 6 digits';
       });
       return;
     }
@@ -58,7 +58,12 @@ class _SetupPinScreenState extends ConsumerState<SetupPinScreen> {
     if (mounted) {
       if (success) {
         // Auto-authenticate after setting PIN
-        ref.read(authProvider.notifier).verifyPin(_pinController.text);
+        final authenticated = await ref.read(authProvider.notifier).verifyPin(_pinController.text);
+        if (!mounted) return;
+        if (!authenticated) {
+          setState(() { _isLoading = false; _errorMessage = 'Secure storage could not be verified. Please retry.'; });
+          return;
+        }
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const ProjectsListScreen()),
         );

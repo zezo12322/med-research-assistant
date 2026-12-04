@@ -24,7 +24,13 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   }
 
   Future<void> _checkBiometricEnabled() async {
-    final enabled = await ref.read(authProvider.notifier).isBiometricEnabled();
+    bool enabled;
+    try {
+      enabled = await ref.read(authProvider.notifier).isBiometricEnabled();
+    } catch (_) {
+      // Auth initialization presents storage errors; keep biometrics disabled.
+      return;
+    }
     if (mounted) {
       setState(() {
         _isBiometricEnabled = enabled;
@@ -93,6 +99,17 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+
+    if (authState.storageUnavailable) {
+      return Scaffold(body: Center(child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Secure storage is unavailable. Existing credentials have not been reset. Unlock the device and retry.'),
+          const SizedBox(height: 16),
+          ElevatedButton(onPressed: () => ref.read(authProvider.notifier).retryStorage(), child: const Text('Retry')),
+        ]),
+      )));
+    }
 
     // Wait for initialization to complete
     if (!authState.isInitialized) {

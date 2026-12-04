@@ -1,40 +1,41 @@
-import 'package:isar/isar.dart';
 import 'package:path_provider/path_provider.dart';
+import '../storage/secure_storage_service.dart';
+import '../storage/storage_adapters.dart';
+import 'encrypted_database.dart';
+import 'legacy_research_source.dart';
+import 'research_snapshot.dart';
 
-import '../../features/projects/data/models/project_model.dart';
-import '../../features/projects/data/models/form_field_model.dart';
-import '../../features/projects/data/models/patient_entry_model.dart';
-import '../../features/projects/data/models/field_value_model.dart';
-
+/// Existing app entry point; Isar now holds authenticated ciphertext only.
 class IsarService {
-  static late Isar _isar;
+  static EncryptedDatabase? _database;
+  static Future<void>? _opening;
+  static EncryptedDatabase get instance =>
+      _database ?? (throw StateError('Encrypted storage not initialized'));
 
-  static Isar get instance => _isar;
-
-  static Future<void> initialize() async {
-    final dir = await getApplicationDocumentsDirectory();
-
-    _isar = await Isar.open(
-      [
-        ProjectModelSchema,
-        FormFieldModelSchema,
-        PatientEntryModelSchema,
-        FieldValueModelSchema,
-      ],
-      directory: dir.path,
-      // This database is not encrypted. See docs/PRIVACY.md before using it.
-      inspector: false,
-    );
+  static Future<void> initialize() => _opening ??= _initialize();
+  static Future<void> _initialize() async {
+    try {
+      await SecureStorageService.instance.readPin();
+      await SecureStorageService.instance.isBiometricEnabled();
+      final directory = await getApplicationDocumentsDirectory();
+      _database = await EncryptedDatabase.open(
+        directory: directory.path,
+        secrets: const PlatformSecretStore(),
+        legacy: LegacyResearchSource(directory.path, SharedLegacyPreferences()),
+      );
+    } catch (_) {
+      _opening = null;
+      rethrow;
+    }
   }
 
   static Future<void> close() async {
-    await _isar.close();
+    await _database?.close();
+    _database = null;
+    _opening = null;
   }
 
-  // Helper method to clear all data (for testing/development)
-  static Future<void> clearAllData() async {
-    await _isar.writeTxn(() async {
-      await _isar.clear();
-    });
-  }
+  static Future<void> clearAllData() => instance.transact<void>((state) {
+        state.addAll(emptySnapshot());
+      });
 }

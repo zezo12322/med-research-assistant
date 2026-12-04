@@ -22,13 +22,13 @@ Fork on GitHub first and replace YOUR-ACCOUNT with your own account. Generated I
 
 ```sh
 python tool/check_repository.py
-dart format --output=none --set-exit-if-changed lib/features/export/services test
+python tool/check_dart_format.py
 flutter analyze --no-fatal-infos
-flutter test
+flutter test -j 1
 git diff --check
 ```
 
-Format changed Dart files with `dart format PATH`. CI enforces formatting for export utilities and tests, and fails on analyzer errors and warnings. Existing informational lints are visible but non-blocking. Do not add blanket ignores to make a check pass.
+Format changed Dart files with `dart format PATH`. CI enforces formatting for maintained storage/repository boundaries, export utilities and tests, and fails on analyzer errors and warnings. Existing informational lints are visible but non-blocking. Do not add blanket ignores to make a check pass.
 
 For UI, biometric, camera or storage changes, also describe the physical device/emulator and OS used. Automated tests do not exercise native permission prompts or prove data safety. A documented limitation is better than an invented passing result.
 
@@ -54,3 +54,5 @@ Do not create trivial PRs, duplicate issues or artificial activity to increase a
 ## Contact
 
 Use GitHub Issues for public, synthetic bug reports and feature proposals. Use the private contact in [SECURITY.md](SECURITY.md) for sensitive reports. GitHub Discussions is not currently enabled.
+
+Storage changes must follow [the verified migration protocol](docs/STORAGE_MIGRATION.md). Do not remove legacy schemas or alter app IDs/signing identity before native upgrade validation. Native Isar test binaries are downloaded by the tests; run with one worker to avoid concurrent downloads.

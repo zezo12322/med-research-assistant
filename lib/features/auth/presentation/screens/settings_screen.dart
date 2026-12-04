@@ -175,7 +175,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               }
 
               // Set new PIN
-              await authNotifier.setPin(newPinController.text);
+              final saved = await authNotifier.setPin(newPinController.text);
+              if (!saved) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN could not be saved safely. Please retry.')));
+                }
+                return;
+              }
               
               if (context.mounted) {
                 Navigator.pop(context, true);

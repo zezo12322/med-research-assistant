@@ -1,3 +1,5 @@
+> Historical initial audit: the state column describes the first readiness commit. Follow-up encrypted storage and PIN migration are documented in [STORAGE_MIGRATION.md](STORAGE_MIGRATION.md) and [PRIVACY.md](PRIVACY.md).
+
 # Baseline audit — 2026-12-04
 
 Read-only baseline of `zezo12322/med-research-assistant`, before this branch's changes. Reference commit: [`e78fc3613dcf0e2c62a73e2743ab90cf2ecde629`](https://github.com/zezo12322/med-research-assistant/commit/e78fc3613dcf0e2c62a73e2743ab90cf2ecde629). These are dated observations, not live statistics.
